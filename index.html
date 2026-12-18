@@ -1708,7 +1708,7 @@ function echoBus() {
 // ---- real recordings ----
 // Each clip is a small script, snd/<name>.js, that hands over its MP3 as text. Scripts, unlike fetched files, also load
 // when the game is opened straight from a folder. They are decoded before the first tap, so that nothing plays late.
-const REC = {}, SND = ['ignite.js', 'applause.js', 'bigcrowd.js', 'cheer.js', 'cork.js', 'grid.js', 'idle.js', 'launch.js', 'pass1.js', 'pass2.js', 'pass3.js', 'shift.js', 'wheelgun.js'];
+const REC = {}, SND = ['ignite.js', 'ann-best.js', 'ann-go.js', 'ann-line.js', 'ann-podium.js', 'ann-quick.js', 'ann-winner.js', 'applause.js', 'bigcrowd.js', 'cheer.js', 'cork.js', 'grid.js', 'idle.js', 'launch.js', 'pass1.js', 'pass2.js', 'pass3.js', 'shift.js', 'wheelgun.js'];
 function loadRecordings() {
   const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OC) return;
   window.recIn = (name, b64) => {
@@ -1968,6 +1968,8 @@ function loud() { return LEVEL_OF[S.soundLevel]; }
 function sfx(ev, arg) { if (loud() < (ESSENTIAL.includes(ev) ? 1 : 2)) return; const p = SFX[S.soundPack]; if (p && p[ev]) try { p[ev](arg); } catch (e) {} }
 // The theme and the opening-scene engine, with any pack.
 function music(kind) { if (loud() < 2) return; try { if (kind === 'engine') engineStart(); else if (kind === 'launch') engineLaunch(); else jingle(kind === 'short'); } catch (e) {} }
+// The trackside announcer, at Full only: one line at lights out, one at the finish, and two on the podium.
+function announce(line, at) { if (loud() >= 3) try { rec('ann-' + line, { at: at || 0, vol: .8, rev: .12 }); } catch (e) {} }
 // The grandstand's answer to a result, on top of the pack's own finish sound: applause, then cheers. The podium has its own.
 function crowdFor(level) {
   if (!level) return;
@@ -1981,7 +1983,7 @@ function crowdFor(level) {
 function podiumSound() {
   if (loud() < 2) return;
   try {
-    if (loud() >= 3) rec('bigcrowd', { vol: .65 });
+    if (loud() >= 3) { rec('bigcrowd', { vol: .65 }); announce('podium', 1.2); announce('winner', 6.6); }
     if (rec('cork', { at: .25, vol: .9, rev: .3 })) { noise({ at: .4, dur: 2.4, vol: .05, type: 'highpass', f: 3800, att: .05 }); if (REC.bigcrowd) return; }
     GP.crowd(0, 4.2, .15); GP.crowd(3, 4.2, .13); GP.horn(1.2, .11); GP.horn(2.6, .09); GP.horn(4.4, .1);
     noise({ at: .25, dur: .09, vol: .3, type: 'lowpass', f: 900, att: .001, rev: .3 }); noise({ at: .35, dur: 2.4, vol: .07, type: 'highpass', f: 3800, att: .05 });
@@ -2372,7 +2374,7 @@ function startLights(withJingle) {
   P.forEach((p, k) => lightTimers.push(setTimeout(() => { p.className = 'pod lit'; sfx('light', k); }, lead + START.first + k * START.step)));
   const outAt = lead + START.first + 5 * START.step + START.holdMin + Math.random() * (START.holdMax - START.holdMin);
   lightTimers.push(setTimeout(() => {
-    P.forEach(p => { p.className = 'pod'; }); txt.className = 'coverText go'; txt.textContent = 'Lights out'; sfx('go'); if (hum) hum();
+    P.forEach(p => { p.className = 'pod'; }); txt.className = 'coverText go'; txt.textContent = 'Lights out'; sfx('go'); announce('go', .15); if (hum) hum();
     starting = false; startClock();
     lightTimers.push(setTimeout(() => { cover.className = 'cover on launch'; FX.warp(...onStage(349, 360), 110); FX.flash(0.25, '#cfeaff', 0.3); }, START.reveal));
     lightTimers.push(setTimeout(() => { cover.className = 'cover'; }, START.clear));
@@ -2408,7 +2410,7 @@ function finish() {
   $('bAnother').firstChild.textContent = G.level === 'T' ? 'Train again' : 'Another ' + LEVELS[G.level];
   $('bAnother').className = nextUp ? 'pill small' : 'pill huge gold'; $('bDone').className = 'pill small';
   fitLabels($('result'));
-  setTimeout(() => { if (G && G.done) { sfx(best ? 'best' : p >= 50 ? 'solved' : 'missed'); crowdFor(level); } }, 120);
+  setTimeout(() => { if (G && G.done) { sfx(best ? 'best' : p >= 50 ? 'solved' : 'missed'); crowdFor(level); if (level) announce(best ? 'best' : level === 1 ? 'line' : 'quick', 1); } }, 120);
 }
 let hint = null, hintStage = 0, solArmed = false, nextUp = null, nextDate = null;
 // The finish. Every game gets the chequered flag; what follows grows with the result (see celebrationLevel in engine.js).
@@ -2663,7 +2665,7 @@ let resetArmed = false;
 const SETTINGS = [
   ['Sound', null],
   ['soundPack', 'Sound pack', 'Which sounds you hear. Grand Prix: gear changes, cars passing at speed, the launch, the crowd. Formula: engines, turbo and pit radio. Garage: wheel guns and tools. Chimes: no race sounds.', [['grandprix', 'Grand Prix'], ['formula', 'Formula'], ['garage', 'Garage'], ['space', 'Space'], ['arcade', 'Arcade'], ['subtle', 'Chimes']]],
-  ['soundLevel', 'Sounds', 'Essential: the finish, mistakes and hints. Standard adds completed rows and digits, the start, engines and the theme. Full adds the crowd and the grandstand.', [['off', 'Off'], ['essential', 'Essential'], ['standard', 'Standard'], ['full', 'Full']]],
+  ['soundLevel', 'Sounds', 'Essential: the finish, mistakes and hints. Standard adds completed rows and digits, the start, engines and the theme. Full adds the crowd, the grandstand and the announcer.', [['off', 'Off'], ['essential', 'Essential'], ['standard', 'Standard'], ['full', 'Full']]],
   ['volume', 'Volume', 'How loud the game is.', 'slider'],
   ['jingle', 'Theme jingle', 'Play the Sudoku Boy theme as each new game starts.', [[true, 'On'], [false, 'Off']]],
   ['keyClicks', 'Key clicks', 'A click on every tap, like the original.', [[false, 'Off'], [true, 'On']]],
@@ -2952,7 +2954,7 @@ function renderHelp() {
 <h2 class="sec">The race</h2>
 <p>Your time is compared with a simulated field of players, modelled on how many steps of each technique the puzzle needs. The result shows the share of those players you beat, coloured as on a timing screen: <b style="color:#cfa6ff">purple</b> for a personal best, <b style="color:#3cf07a">green</b> for beating the typical time, <b style="color:#e2b437">gold</b> otherwise. The <b>pace display</b> beside the clock shows how long you have left to beat the typical player; on its bar, the gold mark is the typical time and the purple mark is your own best at that level. The better you do, the bigger the celebration: beat ${CELEBRATE.good}%, ${CELEBRATE.great}% or ${CELEBRATE.podium}% of players, or set a personal best. Tap the podium to close it. After a game, the big button offers today’s next level up. Daily puzzles are the same for everyone on the same date.</p>
 <h2 class="sec">Sound and show</h2>
-<p><b>Sounds</b> in Settings has four steps: Off; Essential, for the finish, mistakes and hints only; Standard, which adds completed rows and digits, the start, the engines and the theme; and Full, which adds the crowd and the grandstand. <b>Volume</b> sets how loud they are. The <b>sound pack</b> chooses which sounds you hear. <b>Grand Prix</b> is the full race weekend: gear changes, cars passing at speed, the launch off the line, the crowd. Formula, Garage, Space, Arcade and Chimes are the others. <b>Key clicks</b> is the click on every tap. The <b>theme jingle</b> plays as the start gantry comes on; tap anywhere to skip both and go. The <b>opening scene</b> plays when the app opens: tap Engine Start, or tap again to skip. <b>Effects</b> can be set to Reduced for a still menu with no sparks or speed lines. All of these are in Settings.</p>
+<p><b>Sounds</b> in Settings has four steps: Off; Essential, for the finish, mistakes and hints only; Standard, which adds completed rows and digits, the start, the engines and the theme; and Full, which adds the crowd, the announcer and the grandstand. <b>Volume</b> sets how loud they are. The <b>sound pack</b> chooses which sounds you hear. <b>Grand Prix</b> is the full race weekend: gear changes, cars passing at speed, the launch off the line, the crowd. Formula, Garage, Space, Arcade and Chimes are the others. <b>Key clicks</b> is the click on every tap. The <b>theme jingle</b> plays as the start gantry comes on; tap anywhere to skip both and go. The <b>opening scene</b> plays when the app opens: tap Engine Start, or tap again to skip. <b>Effects</b> can be set to Reduced for a still menu with no sparks or speed lines. All of these are in Settings.</p>
 <p>The engines, passing cars, crowd, wheel gun and champagne cork are real recordings, shared freely on Freesound by Ears68, timothyd4y, FoolBoyMedia, Bansemer, AlaskaRobotics, dudebrobrodude and Kate_is_yellow. Thank you.</p>`;
   tap($('bGuide'), () => { click(); showGuide(); });
 }
